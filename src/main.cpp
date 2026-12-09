@@ -8,10 +8,12 @@
 #include <arpa/inet.h>
 #include <netdb.h>
 #include <vector>
+#include <unordered_map>
 #include <sys/epoll.h>
 #define MAX_EVENTS 10
 
 using namespace std;
+unordered_map<string, string> dictionary;
 
 vector<string> redis_parser(string command){
 	int i = command.find("\r");
@@ -132,6 +134,22 @@ int main(int argc, char **argv) {
 				else if (a0 == "echo"){
 					string response = "$" + to_string(a[1].length()) + "\r\n" + a[1] + "\r\n";
 					send(x, response.c_str(), response.size(), 0);
+				}
+				else if (a0 == "set"){
+					dictionary[a[1]] = a[2];
+					const char *response = "+OK\r\n";
+					send(x, response, strlen(response), 0);
+				}
+				else if (a0 == "get"){
+					auto it = dictionary.find(a[1]);
+					if (it != dictionary.end()){
+						string response = "$" + to_string(it->second.length()) + "\r\n" + it->second + "\r\n";
+						send(x, response.c_str(), response.size(), 0);
+					}
+					else{
+						string response = "$-1\r\n";
+						send(x, response.c_str(), response.size(), 0);
+					}
 				}
 			}
 		}

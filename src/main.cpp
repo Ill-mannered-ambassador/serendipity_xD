@@ -7,8 +7,26 @@
 #include <sys/socket.h>
 #include <arpa/inet.h>
 #include <netdb.h>
+#include <vector>
 #include <sys/epoll.h>
 #define MAX_EVENTS 10
+
+using namespace std;
+
+vector<string> redis_parser(string command){
+	int i = command.find("\r");
+	string s = command.substr(1, i-1);
+	int len = stoi(s);
+	vector<string>a(len);
+	int pos = i+2;
+	for (int j = 0; j < len; j++){
+		int f = command.find("\r", pos);
+		int l = stoi(command.substr(pos+1, f-pos-1));
+		a[j] = command.substr(f+2, l);
+		pos = f+l+4;
+	}
+	return a;
+}
 
 int main(int argc, char **argv) {
 	// Flush after every std::cout / std::cerr
@@ -101,8 +119,20 @@ int main(int argc, char **argv) {
 					close(x);
 					continue;
 				}
-				const char *response = "+PONG\r\n";
-				send(x, response, strlen(response), 0);
+				string bytes_string = string(buffer, bytes_received);
+				vector<string> a = redis_parser(bytes_string);
+				string a0 = a[0];
+				for (int i = 0; i < a0.length(); i++){
+					a0[i] = tolower(a0[i]);
+				}
+				if (a0 == "ping"){
+					const char *response = "+PONG\r\n";
+					send(x, response, strlen(response), 0);
+				}
+				else if (a0 == "echo"){
+					string response = "$" + to_string(a[1].length()) + "\r\n" + a[1] + "\r\n";
+					send(x, response.c_str(), response.size(), 0);
+				}
 			}
 		}
 	}

@@ -97,7 +97,7 @@ int main(int argc, char **argv) {
 				int x = events[n].data.fd;
 				int bytes_received = recv(x, buffer, sizeof(buffer), 0);
 				if (bytes_received <= 0){
-					epoll_ctl(epoll_create1, EPOLL_CTL_DEL, x, nullptr);
+					epoll_ctl(epollfd, EPOLL_CTL_DEL, x, nullptr);
 					close(x);
 					continue;
 				}

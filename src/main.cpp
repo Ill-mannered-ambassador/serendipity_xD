@@ -51,7 +51,6 @@ void blocking_list(const string& key){
 	}
 	auto lit = list_dictionary.find(key);
 	auto &waiters = wit->second;
-
 	while (!waiters.empty() && lit != list_dictionary.end() && !lit->second.empty()){
 		int waiter_fd = waiters.front().first;
 		chrono::steady_clock::time_point deadline = waiters.front().second;
@@ -61,13 +60,11 @@ void blocking_list(const string& key){
 			send(waiter_fd, timeout_reply.c_str(), timeout_reply.size(), 0);
 			continue;
 		}
-
 		string element = lit->second.front();
 		lit->second.pop_front();
 		string reply = array_output({key, element});
 		send(waiter_fd, reply.c_str(), reply.size(), 0);
 	}
-
 	if (waiters.empty()){
 		blocked_clients.erase(wit);
 	}
@@ -75,6 +72,50 @@ void blocking_list(const string& key){
 		list_dictionary.erase(lit);
 	}
 }
+
+int next_timeout_ms(){
+	chrono::steady_clock::time_point deadline = chrono::steady_clock::time_point::max();
+	for (auto &it:blocked_clients){
+		for (auto &wait:it.second){
+			if (wait.second < deadline){
+				deadline = wait.second;	
+			}
+		}
+	}
+	if (deadline == chrono::steady_clock::time_point::max()){
+		return -1;
+	}
+	else if (deadline < chrono::steady_clock::now()){
+		return 0;
+	}
+	else{
+		return int(chrono::ceil<chrono::milliseconds>(deadline - chrono::steady_clock::now()).count());
+	}
+}
+
+void expire_blocked_clients(){
+	auto now = chrono::steady_clock::now();
+	for (auto it = blocked_clients.begin(); it != blocked_clients.end(); ){
+		deque<pair<int, chrono::steady_clock::time_point>> still_waiting;
+		for (auto &wait : it->second){
+			if (now > wait.second){
+				string timeout_reply = "*-1\r\n";
+				send(wait.first, timeout_reply.c_str(), timeout_reply.size(), 0);
+			}
+			else{
+				still_waiting.push_back(wait);
+			}
+		}
+		it->second = still_waiting;
+		if (it->second.empty()){
+			it = blocked_clients.erase(it);
+		}
+		else{
+			++it;
+		}
+	}
+}
+
 int main(int argc, char **argv) {
 	// Flush after every std::cout / std::cerr
 	std::cout << std::unitbuf;
@@ -137,11 +178,12 @@ int main(int argc, char **argv) {
 	}
 
 	for (;;) {
-		nfds = epoll_wait(epollfd, events, MAX_EVENTS, -1);
+		nfds = epoll_wait(epollfd, events, MAX_EVENTS, next_timeout_ms());
 		if (nfds == -1) {
 			perror("epoll_wait");
 			exit(EXIT_FAILURE);
 		}
+		expire_blocked_clients();
 
 		for (n = 0; n < nfds; ++n) {
 			if (events[n].data.fd == server_fd) {

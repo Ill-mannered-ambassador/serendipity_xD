@@ -225,6 +225,17 @@ int main(int argc, char **argv) {
 					string response = ":" + to_string(lst.size()) + "\r\n";
 					send(x, response.c_str(), response.size(), 0);
 				}
+				else if(a0 == "llen"){
+					auto it = list_dictionary.find(a[1]);
+					if(it != list_dictionary.end()){
+						string response = ":"+to_string(it->second.size())+"\r\n";
+						send(x, response.c_str(), response.size(), 0);
+					}
+					else{
+						string response = ":0\r\n";
+						send(x, response.c_str(), response.size(), 0);
+					}
+				}
 			}
 		}
 	}

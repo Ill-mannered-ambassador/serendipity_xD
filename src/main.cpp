@@ -33,6 +33,14 @@ vector<string> redis_parser(string command){
 	return a;
 }
 
+string array_output(const vector<string>& array_input){
+	string str = "*" + to_string(array_input.size())+"\r\n";
+	for(int i = 0; i < array_input.size(); i++){
+		str += "$"+to_string(array_input[i].length()) + "\r\n" + array_input[i] + "\r\n";
+	}
+	return str;
+}
+
 int main(int argc, char **argv) {
 	// Flush after every std::cout / std::cerr
 	std::cout << std::unitbuf;
@@ -140,9 +148,15 @@ int main(int argc, char **argv) {
 				}
 				else if (a0 == "set"){
 					chrono::steady_clock::time_point deadline = chrono::steady_clock::time_point::max();
-					if ((a.size() > 3) && (a[3] == "PX")){
+				if (a.size() > 3){
+					string opt = a[3];
+					for (int i = 0; i < opt.length(); i++){
+						opt[i] = tolower(opt[i]);
+					}
+					if (opt == "px"){
 						deadline = chrono::steady_clock::now()+chrono::milliseconds(stoll(a[4]));
 					}
+				}
 					dictionary[a[1]]={a[2], deadline};
 					const char *response = "+OK\r\n";
 					send(x, response, strlen(response), 0);
@@ -173,6 +187,35 @@ int main(int argc, char **argv) {
 					}
 					string response = ":" + to_string(lst.size()) + "\r\n";
 					send(x, response.c_str(), response.size(), 0);
+				}
+				else if(a0 == "lrange"){
+					auto it = list_dictionary.find(a[1]);
+					if (it != list_dictionary.end()){
+						vector<string> input;
+						int len = it->second.size();
+						int start = stoi(a[2]);
+						int stop = stoi(a[3]);
+						if (start<0){
+							start += len;
+							if (start<0){
+								start = 0;
+							}
+						}
+						if (stop<0){
+							stop += len;
+						}
+						if (stop >= len){
+							stop = len - 1;
+						}
+						for(int i = start; i<= stop; i++){
+								input.push_back(it->second[i]);
+							}
+						string output = array_output(input);
+						send(x, output.c_str(), output.size(), 0);
+					}
+					else{
+						send(x, array_output({}).c_str(), array_output({}).size(), 0);
+					}
 				}
 			}
 		}

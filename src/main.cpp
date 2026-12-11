@@ -11,10 +11,12 @@
 #include <unordered_map>
 #include <sys/epoll.h>
 #include <chrono>
+#include <deque>
 #define MAX_EVENTS 10
 
 using namespace std;
 unordered_map<string, pair<string, chrono::steady_clock::time_point>> dictionary;
+unordered_map<string, deque<string>> list_dictionary;
 
 vector<string> redis_parser(string command){
 	int i = command.find("\r");
@@ -163,6 +165,11 @@ int main(int argc, char **argv) {
 						string response = "$-1\r\n";
 						send(x, response.c_str(), response.size(), 0);
 					}
+				}
+				else if (a0 == "rpush"){
+					list_dictionary[a[1]].push_back(a[2]);
+					string response = ":" + to_string(list_dictionary[a[1]].size()) + "\r\n";
+					send(x, response.c_str(), response.size(), 0);
 				}
 			}
 		}

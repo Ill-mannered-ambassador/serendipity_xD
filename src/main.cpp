@@ -236,9 +236,23 @@ int main(int argc, char **argv) {
 						send(x, response.c_str(), response.size(), 0);
 					}
 				}
+				else if(a0 == "lpop"){
+					auto it = list_dictionary.find(a[1]);
+					if(it == list_dictionary.end() || it->second.size() == 0){
+						string response = "$-1\r\n";
+						send(x, response.c_str(), response.size(), 0);
+					}
+					else{
+						string response = "$" + to_string(it->second[0].size())+"\r\n"+it->second[0]+"\r\n";
+						it->second.pop_front();
+						if(it->second.size()==0){
+							list_dictionary.erase(it);
+						}
+						send(x, response.c_str(), response.size(), 0);
+					}
+				}
 			}
-		}
-	}
+		}	
 	close(server_fd);
 	return 0;
 }

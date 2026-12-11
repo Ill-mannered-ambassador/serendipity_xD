@@ -5,6 +5,7 @@
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/socket.h>
+#include <algorithm>
 #include <arpa/inet.h>
 #include <netdb.h>
 #include <vector>
@@ -243,12 +244,28 @@ int main(int argc, char **argv) {
 						send(x, response.c_str(), response.size(), 0);
 					}
 					else{
-						string response = "$" + to_string(it->second[0].size())+"\r\n"+it->second[0]+"\r\n";
-						it->second.pop_front();
-						if(it->second.size()==0){
-							list_dictionary.erase(it);
+						vector <string> input;
+						if (a.size()>2){
+							int pop_count = stoi(a[2]);
+							pop_count = min(pop_count, (int)it->second.size());
+							for(int i = 0; i < pop_count; i++){
+								input.push_back(it->second[0]);
+								it->second.pop_front();					
+							}
+							string response = array_output(input);
+							if(it->second.size()==0){
+								list_dictionary.erase(it);
+							}
+							send(x, response.c_str(), response.size(), 0);
 						}
-						send(x, response.c_str(), response.size(), 0);
+						else{
+							string response = ":"+to_string(it->second.size())+"\r\n"+it->second[0];
+							it->second.pop_front();
+							if(it->second.size()==0){
+								list_dictionary.erase(it);
+							}
+							send(x, response.c_str(), response.size(), 0);
+						}
 					}
 				}
 			}

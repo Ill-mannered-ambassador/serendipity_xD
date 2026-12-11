@@ -217,6 +217,14 @@ int main(int argc, char **argv) {
 						send(x, array_output({}).c_str(), array_output({}).size(), 0);
 					}
 				}
+				else if(a0 == "lpush"){
+					auto &lst = list_dictionary[a[1]];
+					for (int i = 2; i < a.size(); i++){
+						lst.push_front(a[i]);
+					}
+					string response = ":" + to_string(lst.size()) + "\r\n";
+					send(x, response.c_str(), response.size(), 0);
+				}
 			}
 		}
 	}

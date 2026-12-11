@@ -15,9 +15,11 @@
 #include <deque>
 #define MAX_EVENTS 10
 
+using ll = long long;
 using namespace std;
 unordered_map<string, pair<string, chrono::steady_clock::time_point>> dictionary;
 unordered_map<string, deque<string>> list_dictionary;
+unordered_map<string, deque<pair<int, chrono::steady_clock::time_point>>> blocked_clients;
 
 vector<string> redis_parser(string command){
 	int i = command.find("\r");
@@ -42,6 +44,37 @@ string array_output(const vector<string>& array_input){
 	return str;
 }
 
+void blocking_list(const string& key){
+	auto wit = blocked_clients.find(key);
+	if (wit == blocked_clients.end()){
+		return;
+	}
+	auto lit = list_dictionary.find(key);
+	auto &waiters = wit->second;
+
+	while (!waiters.empty() && lit != list_dictionary.end() && !lit->second.empty()){
+		int waiter_fd = waiters.front().first;
+		chrono::steady_clock::time_point deadline = waiters.front().second;
+		waiters.pop_front();
+		if (chrono::steady_clock::now() > deadline){
+			string timeout_reply = "*-1\r\n";
+			send(waiter_fd, timeout_reply.c_str(), timeout_reply.size(), 0);
+			continue;
+		}
+
+		string element = lit->second.front();
+		lit->second.pop_front();
+		string reply = array_output({key, element});
+		send(waiter_fd, reply.c_str(), reply.size(), 0);
+	}
+
+	if (waiters.empty()){
+		blocked_clients.erase(wit);
+	}
+	if (lit != list_dictionary.end() && lit->second.empty()){
+		list_dictionary.erase(lit);
+	}
+}
 int main(int argc, char **argv) {
 	// Flush after every std::cout / std::cerr
 	std::cout << std::unitbuf;
@@ -187,6 +220,7 @@ int main(int argc, char **argv) {
 						lst.push_back(a[i]);
 					}
 					string response = ":" + to_string(lst.size()) + "\r\n";
+					blocking_list(a[1]);
 					send(x, response.c_str(), response.size(), 0);
 				}
 				else if(a0 == "lrange"){
@@ -224,6 +258,7 @@ int main(int argc, char **argv) {
 						lst.push_front(a[i]);
 					}
 					string response = ":" + to_string(lst.size()) + "\r\n";
+					blocking_list(a[1]);
 					send(x, response.c_str(), response.size(), 0);
 				}
 				else if(a0 == "llen"){
@@ -266,6 +301,24 @@ int main(int argc, char **argv) {
 							}
 							send(x, response.c_str(), response.size(), 0);
 						}
+					}
+				}
+				else if(a0 == "blpop"){
+					auto it = list_dictionary.find(a[1]);
+					if (it != list_dictionary.end() && it->second.size()>0){
+						string response = array_output({a[1], it->second[0]});
+						it->second.pop_front();
+						if(it->second.size()==0){
+							list_dictionary.erase(it);
+						}
+						send(x, response.c_str(), response.size(), 0);					
+					}
+					else{
+						chrono::steady_clock::time_point deadline = chrono::steady_clock::time_point::max();
+						if(stod(a[2]) != 0){
+							deadline = chrono::steady_clock::now() + chrono::milliseconds((ll)(stod(a[2]) * 1000));
+						}
+						blocked_clients[a[1]].push_back({x, deadline});
 					}
 				}
 			}

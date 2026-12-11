@@ -167,8 +167,11 @@ int main(int argc, char **argv) {
 					}
 				}
 				else if (a0 == "rpush"){
-					list_dictionary[a[1]].push_back(a[2]);
-					string response = ":" + to_string(list_dictionary[a[1]].size()) + "\r\n";
+					auto &lst = list_dictionary[a[1]];
+					for (int i = 2; i < a.size(); i++){
+						lst.push_back(a[i]);
+					}
+					string response = ":" + to_string(lst.size()) + "\r\n";
 					send(x, response.c_str(), response.size(), 0);
 				}
 			}

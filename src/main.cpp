@@ -259,7 +259,7 @@ int main(int argc, char **argv) {
 							send(x, response.c_str(), response.size(), 0);
 						}
 						else{
-							string response = ":"+to_string(it->second.size())+"\r\n"+it->second[0]+"\r\n";
+							string response = "$"+to_string(it->second[0].size())+"\r\n"+it->second[0]+"\r\n";
 							it->second.pop_front();
 							if(it->second.size()==0){
 								list_dictionary.erase(it);

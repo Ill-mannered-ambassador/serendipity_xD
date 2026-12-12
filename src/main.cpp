@@ -405,7 +405,7 @@ int main(int argc, char **argv) {
 						ll val = 0;
 						try{
 							size_t pos;
-							ll val  = stoll(it->second.first, &pos);
+							val  = stoll(it->second.first, &pos);
 							if (pos == it->second.first.size()){
 								check = 1;
 							}

@@ -1,4 +1,4 @@
-##### Windows
+#### Windows
 # Windows thumbnail cache files
 Thumbs.db
 Thumbs.db:encryptable
@@ -1044,4 +1044,6 @@ dkms.conf
 # Raspberry Pi Pico disassembler file
 *.dis
 
-vcpkg_installed
+vcpkg_installedsrc/main
+server
+src/main

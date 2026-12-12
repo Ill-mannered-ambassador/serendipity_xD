@@ -116,6 +116,35 @@ void expire_blocked_clients(){
 	}
 }
 
+void remove_blocked_client(int fd){
+	for (auto it = blocked_clients.begin(); it != blocked_clients.end(); ){
+		deque<pair<int, chrono::steady_clock::time_point>> still_waiting;
+		for (auto &wait : it->second){
+			if (wait.first != fd){
+				still_waiting.push_back(wait);
+			}
+		}
+		it->second = still_waiting;
+		if (it->second.empty()){
+			it = blocked_clients.erase(it);
+		}
+		else{
+			++it;
+		}
+	}
+}
+
+auto find_string(const string& key){
+	auto it  = dictionary.find(key);
+	if (it != dictionary.end() && chrono::steady_clock::now() > it->second.second){
+		dictionary.erase(it);
+		return dictionary.end();
+	}
+	else{
+		return it;
+	}
+}
+
 int main(int argc, char **argv) {
 	// Flush after every std::cout / std::cerr
 	std::cout << std::unitbuf;
@@ -204,6 +233,7 @@ int main(int argc, char **argv) {
 				int x = events[n].data.fd;
 				int bytes_received = recv(x, buffer, sizeof(buffer), 0);
 				if (bytes_received <= 0){
+					remove_blocked_client(x);
 					epoll_ctl(epollfd, EPOLL_CTL_DEL, x, nullptr);
 					close(x);
 					continue;
@@ -239,15 +269,14 @@ int main(int argc, char **argv) {
 				}
 
 				else if (a0 == "get"){
-					auto it = dictionary.find(a[1]);
+					auto it = find_string(a[1]);
 					if (it != dictionary.end()){
 						if (chrono::steady_clock::now() > it->second.second){
-							dictionary.erase(it);
-							string response = "$-1\r\n";
+							string response = "$" + to_string(it->second.first.length()) + "\r\n" + it->second.first + "\r\n";
 							send(x, response.c_str(), response.size(), 0);
 						}
 						else{
-							string response = "$" + to_string(it->second.first.length()) + "\r\n" + it->second.first + "\r\n";
+							string response = "$-1\r\n";
 							send(x, response.c_str(), response.size(), 0);
 						}
 					}
@@ -361,6 +390,39 @@ int main(int argc, char **argv) {
 							deadline = chrono::steady_clock::now() + chrono::milliseconds((ll)(stod(a[2]) * 1000));
 						}
 						blocked_clients[a[1]].push_back({x, deadline});
+					}
+				}
+				else if(a0 == "incr"){
+					auto it = find_string(a[1]);
+					chrono::steady_clock::time_point deadline = chrono::steady_clock::time_point::max();
+					if (it == dictionary.end()){
+						dictionary[a[1]] = {"1", deadline};
+						string response = ":1\r\n";
+						send(x, response.c_str(), response.size(), 0);
+					}
+					else{
+						int check = 0;
+						ll val = 0;
+						try{
+							size_t pos;
+							ll val  = stoll(it->second.first, &pos);
+							if (pos == it->second.first.size()){
+								check = 1;
+							}
+						}
+						catch (...){
+							check = 0;
+						}
+						if (check == 0){
+							string response = "-ERR value is not an integer or out of range\r\n";
+							send(x, response.c_str(), response.size(), 0);
+						}
+						else{
+							val++;
+							it->second.first = to_string(val);
+							string response = ":" + to_string(val) + "\r\n";
+							send(x, response.c_str(), response.size(), 0);
+						}
 					}
 				}
 			}

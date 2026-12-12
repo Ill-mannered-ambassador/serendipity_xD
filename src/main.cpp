@@ -271,14 +271,8 @@ int main(int argc, char **argv) {
 				else if (a0 == "get"){
 					auto it = find_string(a[1]);
 					if (it != dictionary.end()){
-						if (chrono::steady_clock::now() > it->second.second){
-							string response = "$" + to_string(it->second.first.length()) + "\r\n" + it->second.first + "\r\n";
-							send(x, response.c_str(), response.size(), 0);
-						}
-						else{
-							string response = "$-1\r\n";
-							send(x, response.c_str(), response.size(), 0);
-						}
+						string response = "$" + to_string(it->second.first.length()) + "\r\n" + it->second.first + "\r\n";
+						send(x, response.c_str(), response.size(), 0);
 					}
 					else{
 						string response = "$-1\r\n";
